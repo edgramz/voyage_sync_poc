@@ -1,0 +1,263 @@
+{
+  "info": {
+    "name": "Voyage Sync PoC \u2014 Group 7 Demo Collection",
+    "description": "Ready-to-run Postman collection for Voyage Sync Proof of Concept (Polyglot Persistence, API Integration, AI pgvector Search, and Data Governance).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Health Check (Postgres + pgvector + Redis)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8000/health",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8000",
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2A. Search Listings \u2014 Run 1 (Redis Cache MISS)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8000/api/listings?destination=Boracay",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8000",
+          "path": [
+            "api",
+            "listings"
+          ],
+          "query": [
+            {
+              "key": "destination",
+              "value": "Boracay"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2B. Search Listings \u2014 Run 2 (Redis Cache HIT)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8000/api/listings?destination=Boracay",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8000",
+          "path": [
+            "api",
+            "listings"
+          ],
+          "query": [
+            {
+              "key": "destination",
+              "value": "Boracay"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. AI Semantic Search (pgvector + Budget Filter)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"quiet affordable seaside getaway for kids\",\n  \"max_budget\": 6000,\n  \"only_available\": true,\n  \"top_k\": 3\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8000/api/search/semantic",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8000",
+          "path": [
+            "api",
+            "search",
+            "semantic"
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. Atomic Booking Checkout (201 Created + Redis Hold + ACID)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Role",
+            "value": "traveler"
+          },
+          {
+            "key": "X-User-Id",
+            "value": "1"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_id\": 1,\n  \"inventory_id\": 1,\n  \"quantity\": 1,\n  \"idempotency_key\": \"postman-booking-001\",\n  \"payment_method\": \"GCASH\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8000/api/bookings",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8000",
+          "path": [
+            "api",
+            "bookings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Double-Booking Prevention Test (409 Conflict)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Role",
+            "value": "traveler"
+          },
+          {
+            "key": "X-User-Id",
+            "value": "1"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer_id\": 1,\n  \"inventory_id\": 8,\n  \"quantity\": 5,\n  \"idempotency_key\": \"postman-overbook-test\",\n  \"payment_method\": \"CARD\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8000/api/bookings",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8000",
+          "path": [
+            "api",
+            "bookings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "6A. Governance RBAC Test \u2014 Traveler Denied (403 Forbidden)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Role",
+            "value": "traveler"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8000/api/admin/audit-logs/1",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8000",
+          "path": [
+            "api",
+            "admin",
+            "audit-logs",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "6B. Governance RBAC Test \u2014 Admin Audit Trail (200 OK)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Role",
+            "value": "admin"
+          }
+        ],
+        "url": {
+          "raw": "http://localhost:8000/api/admin/audit-logs/1",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8000",
+          "path": [
+            "api",
+            "admin",
+            "audit-logs",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "7. Partner Webhook Inventory Sync (Logs + Cache Invalidation)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Role",
+            "value": "partner"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"partner_id\": 1,\n  \"inventory_id\": 1,\n  \"new_available_quantity\": 5,\n  \"new_price_amount\": 4950.0\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8000/api/partner/inventory-sync",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8000",
+          "path": [
+            "api",
+            "partner",
+            "inventory-sync"
+          ]
+        }
+      }
+    }
+  ]
+}
