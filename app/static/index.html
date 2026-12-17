@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voyage Sync — PoC Demo Console</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --navy: #0f172a;
+      --navy-soft: #1e293b;
+      --primary: #1e3a8a;
+      --primary-hover: #1d4ed8;
+      --accent: #0284c7;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --green-bg: #dcfce7;
+      --green-text: #166534;
+      --green-border: #86efac;
+      --blue-bg: #dbeafe;
+      --blue-text: #1e40af;
+      --blue-border: #93c5fd;
+      --amber-bg: #fef3c7;
+      --amber-text: #92400e;
+      --amber-border: #fcd34d;
+      --red-bg: #fee2e2;
+      --red-text: #991b1b;
+      --red-border: #fca5a5;
+      --purple-bg: #f3e8ff;
+      --purple-text: #6b21a8;
+      --purple-border: #d8b4fe;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 92px;
+      line-height: 1.45;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--navy);
+      color: #ffffff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border-bottom: 3px solid #38bdf8;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: linear-gradient(135deg, #0284c7, #1d4ed8);
+      display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+    .brand small { display: block; color: #94a3b8; font-size: 12px; }
+
+    .topbar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .health-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--navy-soft); border: 1px solid #334155;
+      color: #e2e8f0; border-radius: 999px; padding: 6px 12px;
+      font-size: 12px; cursor: pointer;
+    }
+    .health-pill:hover { border-color: #38bdf8; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; display: inline-block; }
+    .dot.ok { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+    .dot.err { background: #ef4444; }
+
+    .role-box {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--navy-soft); border: 1px solid #38bdf8;
+      border-radius: 8px; padding: 5px 10px; font-size: 12.5px;
+    }
+    .role-box label { color: #7dd3fc; font-weight: 600; white-space: nowrap; }
+    .role-box select {
+      background: #0f172a; color: #ffffff; border: 1px solid #475569;
+      border-radius: 6px; padding: 4px 8px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Container & Tabs */
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;
+      background: var(--surface); padding: 6px; border-radius: var(--radius);
+      border: 1px solid var(--border-light); box-shadow: var(--shadow);
+    }
+    .tab-btn {
+      flex: 1 1 200px; border: 0; background: transparent; color: var(--muted);
+      padding: 10px 14px; border-radius: 7px; font-weight: 600; font-size: 13.5px;
+      cursor: pointer; transition: background 0.15s, color 0.15s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .tab-btn:hover { background: var(--surface-alt); color: var(--text); }
+    .tab-btn.active { background: var(--primary); color: #ffffff; }
+    .tab-tag {
+      font-size: 10.5px; padding: 2px 6px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25); font-weight: 700;
+    }
+    .tab-btn.active .tab-tag { background: rgba(255, 255, 255, 0.22); color: #fff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Cards & Layout */
+    .card {
+      background: var(--surface); border: 1px solid var(--border-light);
+      border-radius: var(--radius); padding: 18px 20px; margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .card-header h2 { margin: 0; font-size: 16px; color: var(--primary); }
+    .card-header p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 12px; margin-top: 14px; }
+
+    /* Form Controls */
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 140px; }
+    .field.grow { flex: 2 1 260px; }
+    .field.compact { flex: 0 1 110px; }
+    .field label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .field input, .field select {
+      height: 38px; border: 1px solid var(--border); border-radius: 7px;
+      padding: 0 10px; font-size: 13.5px; background: #fff; color: var(--text);
+    }
+    .field input:focus, .field select:focus { outline: 2px solid #93c5fd; border-color: var(--accent); }
+    .checkbox-field { display: flex; align-items: center; gap: 6px; height: 38px; font-size: 13px; color: var(--text); padding: 0 4px; white-space: nowrap; }
+
+    /* Buttons */
+    .btn {
+      height: 38px; border: 0; border-radius: 7px; padding: 0 14px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.05s, opacity 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: #15803d; color: #fff; }
+    .btn-success:hover { background: #166534; }
+    .btn-amber { background: #b45309; color: #fff; }
+    .btn-amber:hover { background: #92400e; }
+    .btn-danger { background: #b91c1c; color: #fff; }
+    .btn-danger:hover { background: #991b1b; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: var(--surface-alt); }
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 12px; }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .badge-green { background: var(--green-bg); color: var(--green-text); border-color: var(--green-border); }
+    .badge-blue { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue-border); }
+    .badge-amber { background: var(--amber-bg); color: var(--amber-text); border-color: var(--amber-border); }
+    .badge-red { background: var(--red-bg); color: var(--red-text); border-color: var(--red-border); }
+    .badge-purple { background: var(--purple-bg); color: var(--purple-text); border-color: var(--purple-border); }
+    .badge-slate { background: #e2e8f0; color: #334155; border-color: #cbd5e1; }
+
+    /* Listing & Match Cards */
+    .item-card {
+      border: 1px solid var(--border-light); border-radius: 9px; padding: 14px;
+      background: var(--surface-alt); display: flex; flex-direction: column; gap: 8px;
+      transition: border-color 0.15s;
+    }
+    .item-card:hover { border-color: #93c5fd; }
+    .item-card.selected { border-color: var(--primary); background: #eff6ff; }
+    .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .item-title { font-weight: 700; font-size: 14px; color: var(--navy); }
+    .item-meta { font-size: 12px; color: var(--muted); }
+    .item-desc { font-size: 12.2px; color: #334155; flex-grow: 1; }
+    .item-bottom {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-top: 8px; border-top: 1px solid var(--border-light);
+    }
+    .price { font-weight: 800; font-size: 15px; color: var(--primary); }
+
+    /* Similarity Bar */
+    .sim-wrap { margin-top: 2px; }
+    .sim-label { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: var(--purple-text); margin-bottom: 3px; }
+    .sim-track { width: 100%; height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .sim-fill { height: 100%; background: linear-gradient(90deg, #7c3aed, #2563eb); border-radius: 999px; }
+
+    /* Alerts / Banners */
+    .alert {
+      border-radius: 8px; padding: 12px 14px; margin-top: 14px;
+      border: 1px solid var(--border); font-size: 13px;
+    }
+    .alert h4 { margin: 0 0 6px; font-size: 14px; }
+    .alert-green { background: var(--green-bg); color: var(--green-text); border-color: var(--green-border); }
+    .alert-amber { background: var(--amber-bg); color: var(--amber-text); border-color: var(--amber-border); }
+    .alert-red { background: var(--red-bg); color: var(--red-text); border-color: var(--red-border); }
+    .alert-blue { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue-border); }
+    .kv-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 8px 14px; margin-top: 8px; font-size: 12.5px;
+    }
+    .kv-item strong { display: block; font-size: 11px; text-transform: uppercase; opacity: 0.78; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+
+    /* Audit Timeline */
+    .timeline { margin: 12px 0 0; padding: 0 0 0 18px; border-left: 3px solid var(--primary); }
+    .tl-entry { position: relative; margin-bottom: 12px; padding: 8px 12px; background: var(--surface-alt); border: 1px solid var(--border-light); border-radius: 7px; }
+    .tl-entry::before {
+      content: ""; position: absolute; left: -26px; top: 13px;
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--primary); border: 2px solid #fff;
+    }
+    .tl-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-weight: 700; font-size: 13px; }
+    .tl-time { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+
+    /* Data Table */
+    .table-wrap { overflow-x: auto; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-light); }
+    th { background: var(--surface-alt); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.35px; }
+
+    /* Empty & Helper Text */
+    .empty { font-size: 13px; color: var(--muted); padding: 12px 0 2px; font-style: italic; }
+    .tip { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .links-row { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; margin-top: 4px; }
+    .links-row a { color: #7dd3fc; text-decoration: none; }
+    .links-row a:hover { text-decoration: underline; }
+
+    /* Telemetry Bar + JSON Drawer */
+    .telemetry-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--navy); color: #e2e8f0;
+      border-top: 2px solid #334155;
+      padding: 10px 20px; z-index: 50;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 12.5px;
+    }
+    .telemetry-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .tm-label { color: #94a3b8; font-size: 11px; text-transform: uppercase; margin-right: 4px; }
+    .json-drawer {
+      position: fixed; bottom: 56px; left: 0; right: 0;
+      max-height: 300px; overflow: auto;
+      background: #020617; color: #cbd5e1;
+      border-top: 2px solid #38bdf8;
+      padding: 14px 22px; z-index: 49; display: none;
+    }
+    .json-drawer.open { display: block; }
+    .json-drawer pre { margin: 6px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+    .json-head { display: flex; justify-content: space-between; align-items: center; color: #38bdf8; font-size: 12px; font-weight: 700; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar with Role Switcher -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">VS</div>
+      <div>
+        <h1>Voyage Sync — PoC Demo Console</h1>
+        <small>
+          Polyglot Persistence (PostgreSQL + pgvector + Redis) • FastAPI • RBAC &amp; Audit
+          &nbsp;|&nbsp;
+          <a href="/docs" target="_blank" style="color:#7dd3fc;text-decoration:none;">Swagger /docs</a>
+        </small>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <button type="button" class="health-pill" id="healthBtn" title="Click to re-check GET /health">
+        <span><i class="dot" id="dotPg"></i> PG</span>
+        <span><i class="dot" id="dotVec"></i> pgvector</span>
+        <span><i class="dot" id="dotRedis"></i> Redis</span>
+      </button>
+
+      <div class="role-box">
+        <label for="roleSelect">X-Role:</label>
+        <select id="roleSelect">
+          <option value="traveler" selected>Traveler (Customer)</option>
+          <option value="partner">Partner (Supplier)</option>
+          <option value="admin">Admin (Governance)</option>
+        </select>
+        <label for="userIdSelect" id="userIdLabel">X-User-Id:</label>
+        <select id="userIdSelect" title="Simulated authenticated customer ID">
+          <option value="1" selected>1 (Juan)</option>
+          <option value="2">2 (Maria)</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Navigation Tabs -->
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="traveler">
+        1. Traveler <span class="tab-tag">Cache • AI • ACID</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="partner">
+        2. Partner <span class="tab-tag">Webhook Sync</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="admin">
+        3. Admin / Governance <span class="tab-tag">RBAC • Audit</span>
+      </button>
+    </nav>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: TRAVELER                                                     -->
+    <!-- =================================================================== -->
+    <section id="tab-traveler" class="tab-panel active">
+
+      <!-- Card A: Polyglot Caching -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>A. Catalog Search &amp; Redis Caching (<span class="mono">GET /api/listings</span>)</h2>
+            <p>Click <strong>Search Listings</strong> once for a PostgreSQL <strong>Cache MISS</strong>, then click again immediately to prove a Redis <strong>Cache HIT</strong>.</p>
+          </div>
+          <div id="cacheBadgeArea">
+            <span class="badge badge-slate">No cache query yet</span>
+          </div>
+        </div>
+
+        <form id="listingsForm" class="form-row">
+          <div class="field">
+            <label for="filterDest">Destination</label>
+            <select id="filterDest">
+              <option value="Boracay" selected>Boracay</option>
+              <option value="">All Destinations</option>
+              <option value="Palawan">Palawan</option>
+              <option value="Baguio">Baguio</option>
+              <option value="Manila">Manila</option>
+              <option value="Cebu">Cebu</option>
+              <option value="Siargao">Siargao</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filterType">Listing Type</label>
+            <select id="filterType">
+              <option value="" selected>All Types</option>
+              <option value="HOTEL">HOTEL</option>
+              <option value="FLIGHT">FLIGHT</option>
+              <option value="ACTIVITY">ACTIVITY</option>
+            </select>
+          </div>
+          <div class="field compact">
+            <label for="filterMaxPrice">Max Price (PHP)</label>
+            <input type="number" id="filterMaxPrice" placeholder="Any" min="0" step="100" />
+          </div>
+          <button type="submit" class="btn btn-primary" id="searchListingsBtn">Search Listings</button>
+        </form>
+
+        <div id="listingsResults" class="grid-cards">
+          <div class="empty">Run a search above to compare PostgreSQL MISS vs. Redis HIT latency.</div>
+        </div>
+      </div>
+
+      <!-- Card B: AI Semantic Search -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>B. AI Semantic Search (<span class="mono">POST /api/search/semantic</span>)</h2>
+            <p>Matches natural-language intent using <strong>pgvector</strong> cosine similarity (<span class="mono">&lt;=&gt;</span>) joined with live stock and budget filters.</p>
+          </div>
+          <div id="semanticMetaArea">
+            <span class="badge badge-slate">pgvector ready</span>
+          </div>
+        </div>
+
+        <form id="semanticForm" class="form-row">
+          <div class="field grow">
+            <label for="semanticQuery">Natural-Language Query</label>
+            <input type="text" id="semanticQuery" value="quiet affordable seaside getaway for kids" required />
+          </div>
+          <div class="field compact">
+            <label for="semanticBudget">Max Budget (PHP)</label>
+            <input type="number" id="semanticBudget" value="6000" min="0" step="500" />
+          </div>
+          <div class="field compact">
+            <label for="semanticTopK">Top K</label>
+            <input type="number" id="semanticTopK" value="3" min="1" max="10" />
+          </div>
+          <label class="checkbox-field">
+            <input type="checkbox" id="semanticOnlyAvail" checked /> Available only
+          </label>
+          <button type="submit" class="btn btn-primary" id="semanticBtn">Run AI Search</button>
+        </form>
+
+        <div id="semanticResults" class="grid-cards">
+          <div class="empty">Run semantic search to see cosine similarity bars (notice how exact words like "seaside" don't need to appear in the title).</div>
+        </div>
+      </div>
+
+      <!-- Card C: Atomic Booking Checkout & Stress Tests -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>C. Atomic Booking &amp; Concurrency Controls (<span class="mono">POST /api/bookings</span>)</h2>
+            <p>Redis 30s TTL hold + PostgreSQL <span class="mono">SELECT ... FOR UPDATE</span> + Idempotency Key + PCI-DSS tokenized payment + Immutable Audit Log.</p>
+          </div>
+          <div id="selectedSlotBadge"><span class="badge badge-blue">Selected Slot #1</span></div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="bookCustomerId">Customer ID</label>
+            <select id="bookCustomerId">
+              <option value="1" selected>1 — Juan Dela Cruz</option>
+              <option value="2">2 — Maria Santos</option>
+            </select>
+          </div>
+          <div class="field grow">
+            <label for="bookInventoryId">Inventory Slot</label>
+            <select id="bookInventoryId">
+              <option value="1" selected>Slot #1 — White Sand Haven Resort (Boracay)</option>
+              <option value="2">Slot #2 — El Nido Cliffside Luxury Villa (Palawan)</option>
+              <option value="3">Slot #3 — Pine Ridge Cool Mountain Lodge (Baguio)</option>
+              <option value="4">Slot #4 — Makati Central Business Suites (Manila)</option>
+              <option value="5">Slot #5 — Manila to Caticlan Flight (Boracay)</option>
+              <option value="6">Slot #6 — Manila to Cebu Business Express (Cebu)</option>
+              <option value="7">Slot #7 — Siargao Island Hopping &amp; Surfing (Siargao)</option>
+              <option value="8">Slot #8 — El Nido Hidden Lagoons Kayaking (Palawan)</option>
+            </select>
+          </div>
+          <div class="field compact">
+            <label for="bookQty">Quantity</label>
+            <input type="number" id="bookQty" value="1" min="1" />
+          </div>
+          <div class="field compact">
+            <label for="bookPayment">Payment</label>
+            <select id="bookPayment">
+              <option value="GCASH" selected>GCASH</option>
+              <option value="MAYA">MAYA</option>
+              <option value="CARD">CARD (Token)</option>
+            </select>
+          </div>
+          <div class="field grow">
+            <label for="bookIdemKey">Idempotency Key (Auto-updates on New Booking)</label>
+            <input type="text" id="bookIdemKey" class="mono" placeholder="Auto-generated per booking" />
+          </div>
+        </div>
+
+        <div class="form-row" style="margin-top: 12px;">
+          <button type="button" class="btn btn-success" id="bookNowBtn">Book Now (Atomic ACID)</button>
+          <button type="button" class="btn btn-amber" id="replayBtn" disabled>Replay Same Request (Idempotency)</button>
+          <button type="button" class="btn btn-danger" id="overbookBtn">Test Overbook (Qty: 99 → 409)</button>
+        </div>
+
+        <p class="tip">
+          Demo tip: The Redis slot hold key (<span class="mono">hold:slot:&lt;id&gt;:cust:&lt;id&gt;</span>) stays active for <strong>30s</strong> after a confirmed booking so you can inspect it in <span class="mono">redis-cli</span>. Replaying the <em>same</em> idempotency key succeeds immediately; creating a <em>new</em> booking on the exact same slot within 30s triggers a 409 hold conflict. Switch Customer ID to <strong>2</strong> while <strong>X-User-Id = 1</strong> to test cross-account RBAC (403).
+        </p>
+
+        <div id="bookingResultArea"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: PARTNER                                                      -->
+    <!-- =================================================================== -->
+    <section id="tab-partner" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Partner Real-Time Webhook Sync (<span class="mono">POST /api/partner/inventory-sync</span>)</h2>
+            <p>Updates live PostgreSQL inventory &amp; pricing, writes a <span class="mono">WEBHOOK</span> entry to <span class="mono">partner_sync_logs</span>, and busts stale Redis caches.</p>
+          </div>
+          <span class="badge badge-amber">Requires X-Role: partner or admin</span>
+        </div>
+
+        <form id="partnerForm" class="form-row">
+          <div class="field grow">
+            <label for="partnerId">Travel Partner</label>
+            <select id="partnerId">
+              <option value="1" selected>1 — Island Breeze Hospitality Group (HOTEL)</option>
+              <option value="2">2 — Philippine Skies Express (AIRLINE)</option>
+              <option value="3">3 — Archipelago Adventures Co. (ACTIVITY)</option>
+            </select>
+          </div>
+          <div class="field grow">
+            <label for="syncInventoryId">Inventory Slot</label>
+            <select id="syncInventoryId">
+              <option value="1" selected>Slot #1 — White Sand Haven Resort (Boracay)</option>
+              <option value="2">Slot #2 — El Nido Cliffside Luxury Villa (Palawan)</option>
+              <option value="3">Slot #3 — Pine Ridge Cool Mountain Lodge (Baguio)</option>
+              <option value="4">Slot #4 — Makati Central Business Suites (Manila)</option>
+              <option value="5">Slot #5 — Manila to Caticlan Flight (Boracay)</option>
+              <option value="6">Slot #6 — Manila to Cebu Business Express (Cebu)</option>
+              <option value="7">Slot #7 — Siargao Island Hopping &amp; Surfing (Siargao)</option>
+              <option value="8">Slot #8 — El Nido Hidden Lagoons Kayaking (Palawan)</option>
+            </select>
+          </div>
+          <div class="field compact">
+            <label for="syncQty">New Stock</label>
+            <input type="number" id="syncQty" value="5" min="0" required />
+          </div>
+          <div class="field compact">
+            <label for="syncPrice">New Price (PHP)</label>
+            <input type="number" id="syncPrice" value="4950" min="0" step="50" />
+          </div>
+          <button type="submit" class="btn btn-primary" id="syncBtn">Push Webhook Update</button>
+        </form>
+
+        <p class="tip">
+          Tip: Search Boracay in Tab 1 first so Redis caches it, then push an update here as <strong>Partner</strong>. You will see <span class="mono">redis_cache_keys_invalidated: 1</span>—and searching Boracay again will show a fresh <strong>MISS</strong> with your updated stock and price.
+        </p>
+
+        <div id="partnerResultArea"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: ADMIN / GOVERNANCE                                           -->
+    <!-- =================================================================== -->
+    <section id="tab-admin" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>RBAC &amp; Immutable Audit Trail (<span class="mono">GET /api/admin/audit-logs/{booking_id}</span>)</h2>
+            <p>Leave <strong>X-Role</strong> set to <em>Traveler</em> to demonstrate a <strong>403 Forbidden</strong> denial, then flip to <em>Admin</em> and click again to reveal the append-only timeline.</p>
+          </div>
+          <span class="badge badge-purple">Requires X-Role: admin</span>
+        </div>
+
+        <form id="auditForm" class="form-row">
+          <div class="field compact">
+            <label for="auditBookingId">Booking ID</label>
+            <input type="number" id="auditBookingId" value="1" min="1" required />
+          </div>
+          <button type="submit" class="btn btn-primary" id="auditBtn">Fetch Audit Logs</button>
+        </form>
+
+        <div id="auditResultArea">
+          <div class="empty">Create a booking in Tab 1 (or enter Booking ID 1) and click "Fetch Audit Logs" to test RBAC enforcement.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Collapsible Raw JSON Drawer -->
+  <div class="json-drawer" id="jsonDrawer">
+    <div class="json-head">
+      <span id="jsonDrawerTitle">Last API Response Payload</span>
+      <button type="button" class="btn btn-outline btn-sm" id="closeJsonBtn" style="background:#0f172a;color:#e2e8f0;border-color:#475569;">Close</button>
+    </div>
+    <pre id="jsonDrawerContent">{}</pre>
+  </div>
+
+  <!-- Persistent Telemetry Bar -->
+  <footer class="telemetry-bar">
+    <div class="telemetry-metrics">
+      <span><span class="tm-label">Last Call</span> <strong class="mono" id="tmEndpoint">—</strong></span>
+      <span><span class="tm-label">Status</span> <span class="badge badge-slate" id="tmStatus">—</span></span>
+      <span><span class="tm-label">Latency</span> <strong class="mono" id="tmLatency">—</strong></span>
+      <span><span class="tm-label">Data Source</span> <span class="badge badge-slate" id="tmSource">—</span></span>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" id="toggleJsonBtn" style="background:#1e293b;color:#7dd3fc;border-color:#475569;">
+      Inspect Raw JSON
+    </button>
+  </footer>
+
+  <script>
+    (function () {
+      const state = {
+        lastBookingPayload: null,
+        lastBookingId: null,
+        ttlInterval: null,
+        ttlRemaining: 0,
+        lastJson: null
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function esc(val) {
+        return String(val ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function php(num) {
+        const n = Number(num);
+        if (Number.isNaN(n)) return String(num);
+        return "PHP " + n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function fmtDate(iso) {
+        if (!iso) return "—";
+        const d = new Date(iso);
+        return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString();
+      }
+
+      function genIdemKey(prefix) {
+        const rand = Math.random().toString(16).slice(2, 10);
+        return `${prefix}-${Date.now().toString(36)}-${rand}`;
+      }
+
+      function getRole() {
+        return $("roleSelect").value;
+      }
+
+      function getAuthHeaders(includeJson) {
+        const headers = { "X-Role": getRole() };
+        if (getRole() === "traveler") {
+          headers["X-User-Id"] = $("userIdSelect").value;
+        }
+        if (includeJson) headers["Content-Type"] = "application/json";
+        return headers;
+      }
+
+      function updateTelemetry(method, path, status, latencyLabel, sourceLabel, jsonObj) {
+        $("tmEndpoint").textContent = `${method} ${path}`;
+        const stEl = $("tmStatus");
+        stEl.textContent = status;
+        stEl.className = "badge " + (
+          status >= 200 && status < 300 ? "badge-green" :
+          status === 403 || status === 409 ? "badge-red" : "badge-amber"
+        );
+        $("tmLatency").textContent = latencyLabel;
+        const srcEl = $("tmSource");
+        srcEl.textContent = sourceLabel;
+        srcEl.className = "badge " + (
+          sourceLabel.includes("Redis Cache HIT") ? "badge-green" :
+          sourceLabel.includes("pgvector") ? "badge-purple" :
+          sourceLabel.includes("ACID") ? "badge-amber" : "badge-blue"
+        );
+        state.lastJson = jsonObj;
+        $("jsonDrawerTitle").textContent = `${method} ${path} — HTTP ${status}`;
+        $("jsonDrawerContent").textContent = JSON.stringify(jsonObj, null, 2);
+      }
+
+      async function apiCall(method, path, { headers = {}, body = null, sourceHint = "FastAPI" } = {}) {
+        const t0 = performance.now();
+        const opts = { method, headers };
+        if (body !== null) opts.body = JSON.stringify(body);
+        let resp, data;
+        try {
+          resp = await fetch(path, opts);
+          const text = await resp.text();
+          try { data = JSON.parse(text); } catch { data = { raw: text }; }
+        } catch (err) {
+          const rtt = (performance.now() - t0).toFixed(2);
+          updateTelemetry(method, path, 0, `${rtt} ms (err)`, "Network Error", { error: String(err) });
+          throw err;
+        }
+        const rttMs = (performance.now() - t0).toFixed(2);
+        const serverMs = typeof data?.response_time_ms === "number" ? `${data.response_time_ms.toFixed(2)} ms` : `${rttMs} ms (RTT)`;
+        const finalSource = typeof sourceHint === "function" ? sourceHint(resp, data) : sourceHint;
+        updateTelemetry(method, path, resp.status, serverMs, finalSource, data);
+        return { ok: resp.ok, status: resp.status, data, serverMs };
+      }
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          $("tab-" + btn.dataset.tab).classList.add("active");
+        });
+      });
+
+      // Role dropdown UI
+      $("roleSelect").addEventListener("change", () => {
+        const isTrav = getRole() === "traveler";
+        $("userIdLabel").classList.toggle("hidden", !isTrav);
+        $("userIdSelect").classList.toggle("hidden", !isTrav);
+      });
+
+      // JSON Drawer
+      $("toggleJsonBtn").addEventListener("click", () => $("jsonDrawer").classList.toggle("open"));
+      $("closeJsonBtn").addEventListener("click", () => $("jsonDrawer").classList.remove("open"));
+
+      // Health Check
+      async function checkHealth() {
+        try {
+          const { data } = await apiCall("GET", "/health", { sourceHint: "Health Probe" });
+          const svc = data?.services || {};
+          $("dotPg").className = "dot " + (svc.postgresql === "connected" ? "ok" : "err");
+          $("dotVec").className = "dot " + (svc.pgvector_extension === "enabled" ? "ok" : "err");
+          $("dotRedis").className = "dot " + (svc.redis === "connected" ? "ok" : "err");
+        } catch {
+          $("dotPg").className = "dot err";
+          $("dotVec").className = "dot err";
+          $("dotRedis").className = "dot err";
+        }
+      }
+      $("healthBtn").addEventListener("click", checkHealth);
+
+      // TTL countdown badge for Redis Cache HIT/MISS
+      function showCacheBadge(status, ms, ttl) {
+        if (state.ttlInterval) clearInterval(state.ttlInterval);
+        state.ttlRemaining = Number(ttl) || 0;
+        const isHit = status === "HIT";
+        const cls = isHit ? "badge-green" : "badge-blue";
+        const src = isHit ? "Redis" : "PostgreSQL";
+        const render = () => {
+          $("cacheBadgeArea").innerHTML =
+            `<span class="badge ${cls}">${esc(status)} (${src}) — ${Number(ms).toFixed(2)} ms | TTL: ${state.ttlRemaining}s</span>`;
+        };
+        render();
+        state.ttlInterval = setInterval(() => {
+          if (state.ttlRemaining > 0) {
+            state.ttlRemaining -= 1;
+            render();
+          } else {
+            clearInterval(state.ttlInterval);
+          }
+        }, 1000);
+      }
+
+      function selectSlotForBooking(inventoryId) {
+        $("bookInventoryId").value = String(inventoryId);
+        $("selectedSlotBadge").innerHTML = `<span class="badge badge-blue">Selected Slot #${esc(inventoryId)}</span>`;
+        document.querySelectorAll(".item-card").forEach((c) => {
+          c.classList.toggle("selected", c.dataset.slotId === String(inventoryId));
+        });
+        $("bookInventoryId").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      $("bookInventoryId").addEventListener("change", (e) => {
+        $("selectedSlotBadge").innerHTML = `<span class="badge badge-blue">Selected Slot #${esc(e.target.value)}</span>`;
+      });
+
+      function stockBadgeClass(status, qty) {
+        if (qty === 0 || status === "UNAVAILABLE") return "badge-red";
+        if (qty <= 2 || status === "LIMITED") return "badge-amber";
+        return "badge-green";
+      }
+
+      // 1A. Listings Search
+      $("listingsForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const params = new URLSearchParams();
+        if ($("filterDest").value) params.set("destination", $("filterDest").value);
+        if ($("filterType").value) params.set("listing_type", $("filterType").value);
+        if ($("filterMaxPrice").value) params.set("max_price", $("filterMaxPrice").value);
+        const qs = params.toString();
+        const path = qs ? `/api/listings?${qs}` : "/api/listings";
+
+        const { ok, data } = await apiCall("GET", path, {
+          sourceHint: (r, d) => d?.cache_status === "HIT" ? "Redis Cache HIT" : "PostgreSQL (cached to Redis)"
+        });
+        if (!ok) {
+          $("listingsResults").innerHTML = `<div class="alert alert-red">${esc(data.detail || "Request failed")}</div>`;
+          return;
+        }
+        showCacheBadge(data.cache_status, data.response_time_ms, data.ttl_remaining_seconds);
+        const rows = data.results || [];
+        if (!rows.length) {
+          $("listingsResults").innerHTML = `<div class="empty">No matching listings found for these filters.</div>`;
+          return;
+        }
+        $("listingsResults").innerHTML = rows.map((item) => `
+          <div class="item-card" data-slot-id="${esc(item.inventory_id)}">
+            <div class="item-top">
+              <div>
+                <div class="item-title">${esc(item.listing_name)}</div>
+                <div class="item-meta">${esc(item.listing_type)} • ${esc(item.destination)} • Slot #${esc(item.inventory_id)}</div>
+              </div>
+              <span class="badge ${stockBadgeClass(item.availability_status, item.available_quantity)}">
+                ${esc(item.available_quantity)} left
+              </span>
+            </div>
+            <div class="item-desc">${esc(item.description)}</div>
+            <div class="item-meta">Partner: ${esc(item.partner_name)}</div>
+            <div class="item-bottom">
+              <span class="price">${esc(php(item.price_amount))}</span>
+              <button type="button" class="btn btn-primary btn-sm select-slot-btn" data-slot="${esc(item.inventory_id)}">
+                Select / Book
+              </button>
+            </div>
+          </div>
+        `).join("");
+
+        $("listingsResults").querySelectorAll(".select-slot-btn").forEach((b) => {
+          b.addEventListener("click", () => selectSlotForBooking(b.dataset.slot));
+        });
+      });
+
+      // 1B. AI Semantic Search
+      $("semanticForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const maxBudgetVal = $("semanticBudget").value.trim();
+        const payload = {
+          query: $("semanticQuery").value.trim(),
+          max_budget: maxBudgetVal === "" ? null : Number(maxBudgetVal),
+          only_available: $("semanticOnlyAvail").checked,
+          top_k: Number($("semanticTopK").value) || 3
+        };
+        const { ok, data } = await apiCall("POST", "/api/search/semantic", {
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          sourceHint: "PostgreSQL + pgvector"
+        });
+        if (!ok) {
+          $("semanticResults").innerHTML = `<div class="alert alert-red">${esc(data.detail || "Semantic search failed")}</div>`;
+          return;
+        }
+        $("semanticMetaArea").innerHTML =
+          `<span class="badge badge-purple">pgvector cosine — ${Number(data.response_time_ms).toFixed(2)} ms</span>`;
+
+        const matches = data.matches || [];
+        if (!matches.length) {
+          $("semanticResults").innerHTML = `<div class="empty">No available listings matched inside that budget.</div>`;
+          return;
+        }
+        $("semanticResults").innerHTML = matches.map((m, idx) => {
+          const score = Math.max(0, Math.min(1, Number(m.similarity_score) || 0));
+          const pct = Math.round(score * 100);
+          return `
+            <div class="item-card" data-slot-id="${esc(m.inventory_id)}">
+              <div class="item-top">
+                <div>
+                  <div class="item-title">#${idx + 1} ${esc(m.listing_name)}</div>
+                  <div class="item-meta">${esc(m.listing_type)} • ${esc(m.destination)} • Slot #${esc(m.inventory_id)}</div>
+                </div>
+                <span class="badge badge-green">${esc(m.available_quantity)} left</span>
+              </div>
+              <div class="sim-wrap">
+                <div class="sim-label">
+                  <span>Cosine Similarity</span>
+                  <span class="mono">${score.toFixed(4)} (${pct}%)</span>
+                </div>
+                <div class="sim-track"><div class="sim-fill" style="width:${pct}%"></div></div>
+              </div>
+              <div class="item-desc">${esc(m.description)}</div>
+              <div class="item-bottom">
+                <span class="price">${esc(php(m.price_amount))}</span>
+                <button type="button" class="btn btn-primary btn-sm select-slot-btn" data-slot="${esc(m.inventory_id)}">
+                  Select / Book
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        $("semanticResults").querySelectorAll(".select-slot-btn").forEach((b) => {
+          b.addEventListener("click", () => selectSlotForBooking(b.dataset.slot));
+        });
+      });
+
+      // 1C. Booking Actions
+      function renderBookingResult(status, ok, data) {
+        const area = $("bookingResultArea");
+        if (!ok) {
+          const label = status === 409 ? "409 Conflict — Overbooking / Hold Blocked" :
+                        status === 403 ? "403 Forbidden — RBAC Access Denied" :
+                        `HTTP ${status} Error`;
+          area.innerHTML = `
+            <div class="alert alert-red">
+              <h4>${esc(label)}</h4>
+              <div>${esc(data.detail || JSON.stringify(data))}</div>
+            </div>
+          `;
+          return;
+        }
+        if (data.idempotent_replay) {
+          area.innerHTML = `
+            <div class="alert alert-amber">
+              <h4>Idempotent Replay Detected (No Double-Charge) — ${Number(data.response_time_ms).toFixed(2)} ms</h4>
+              <div>${esc(data.message)}</div>
+              <div class="kv-grid">
+                <div class="kv-item"><strong>Booking Ref</strong><span class="mono">${esc(data.booking_reference)}</span></div>
+                <div class="kv-item"><strong>Booking ID</strong><span class="mono">${esc(data.booking_id)}</span></div>
+                <div class="kv-item"><strong>Status</strong>${esc(data.booking_status)}</div>
+                <div class="kv-item"><strong>Total</strong>${esc(php(data.total_amount))}</div>
+              </div>
+            </div>
+          `;
+          return;
+        }
+        state.lastBookingId = data.booking_id;
+        $("auditBookingId").value = String(data.booking_id);
+        area.innerHTML = `
+          <div class="alert alert-green">
+            <h4>201 Created — Atomic Booking Confirmed in ${Number(data.response_time_ms).toFixed(2)} ms</h4>
+            <div class="kv-grid">
+              <div class="kv-item"><strong>Booking Ref</strong><span class="mono">${esc(data.booking_reference)}</span></div>
+              <div class="kv-item"><strong>Booking ID</strong><span class="mono">${esc(data.booking_id)}</span></div>
+              <div class="kv-item"><strong>Listing</strong>${esc(data.listing_name)}</div>
+              <div class="kv-item"><strong>Remaining Stock</strong>${esc(data.remaining_inventory)} left</div>
+              <div class="kv-item"><strong>Total Paid</strong>${esc(php(data.total_amount))}</div>
+              <div class="kv-item"><strong>Tokenized Payment Ref</strong><span class="mono">${esc(data.payment_gateway_reference)}</span></div>
+              <div class="kv-item"><strong>Provider Ref</strong><span class="mono">${esc(data.provider_confirmation_ref)}</span></div>
+              <div class="kv-item"><strong>Redis Hold Key (30s)</strong><span class="mono">${esc(data.redis_hold_key)}</span></div>
+              <div class="kv-item"><strong>Caches Invalidated</strong>${esc(data.redis_cache_keys_invalidated)} key(s)</div>
+            </div>
+          </div>
+        `;
+      }
+
+      async function submitBooking(payload, isReplay) {
+        const { ok, status, data } = await apiCall("POST", "/api/bookings", {
+          headers: getAuthHeaders(true),
+          body: payload,
+          sourceHint: (r, d) =>
+            !r.ok ? "RBAC / Lock Guard" :
+            d?.idempotent_replay ? "PostgreSQL Idempotency" : "Redis Hold + PostgreSQL ACID"
+        });
+        if (!isReplay && ok && !data.idempotent_replay) {
+          state.lastBookingPayload = { ...payload };
+          $("replayBtn").disabled = false;
+        }
+        renderBookingResult(status, ok, data);
+      }
+
+      $("bookNowBtn").addEventListener("click", () => {
+        const key = genIdemKey("ui-book");
+        $("bookIdemKey").value = key;
+        const payload = {
+          customer_id: Number($("bookCustomerId").value),
+          inventory_id: Number($("bookInventoryId").value),
+          quantity: Number($("bookQty").value) || 1,
+          idempotency_key: key,
+          payment_method: $("bookPayment").value
+        };
+        submitBooking(payload, false);
+      });
+
+      $("replayBtn").addEventListener("click", () => {
+        if (!state.lastBookingPayload) return;
+        $("bookIdemKey").value = state.lastBookingPayload.idempotency_key;
+        submitBooking(state.lastBookingPayload, true);
+      });
+
+      $("overbookBtn").addEventListener("click", () => {
+        const key = genIdemKey("ui-overbook");
+        const slotId = Number($("bookInventoryId").value);
+        $("bookIdemKey").value = key;
+        const payload = {
+          customer_id: Number($("bookCustomerId").value),
+          inventory_id: slotId,
+          quantity: 99,
+          idempotency_key: key,
+          payment_method: $("bookPayment").value
+        };
+        submitBooking(payload, false);
+      });
+
+      // 2. Partner Webhook Sync
+      $("partnerForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const priceRaw = $("syncPrice").value.trim();
+        const payload = {
+          partner_id: Number($("partnerId").value),
+          inventory_id: Number($("syncInventoryId").value),
+          new_available_quantity: Number($("syncQty").value),
+          new_price_amount: priceRaw === "" ? null : Number(priceRaw)
+        };
+        const { ok, status, data } = await apiCall("POST", "/api/partner/inventory-sync", {
+          headers: getAuthHeaders(true),
+          body: payload,
+          sourceHint: (r) => r.ok ? "PostgreSQL + Redis Bust" : "RBAC Guard"
+        });
+        const area = $("partnerResultArea");
+        if (!ok) {
+          area.innerHTML = `
+            <div class="alert alert-red">
+              <h4>${status === 403 ? "403 Forbidden — RBAC Access Denied" : "HTTP " + status + " Error"}</h4>
+              <div>${esc(data.detail || JSON.stringify(data))}</div>
+            </div>
+          `;
+          return;
+        }
+        area.innerHTML = `
+          <div class="alert alert-green">
+            <h4>200 OK — Webhook Inventory Synced in ${Number(data.response_time_ms).toFixed(2)} ms</h4>
+            <div class="kv-grid">
+              <div class="kv-item"><strong>Sync Log ID</strong><span class="mono">${esc(data.sync_log_id)}</span></div>
+              <div class="kv-item"><strong>Inventory Slot</strong>#${esc(data.inventory_id)}</div>
+              <div class="kv-item"><strong>Updated Stock</strong>${esc(data.new_available_quantity)}</div>
+              <div class="kv-item"><strong>Status</strong>${esc(data.new_availability_status)}</div>
+              <div class="kv-item"><strong>Redis Keys Invalidated</strong>${esc(data.redis_cache_keys_invalidated)} key(s)</div>
+            </div>
+          </div>
+        `;
+      });
+
+      // 3. Admin / Governance Audit Trail
+      $("auditForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const bookingId = Number($("auditBookingId").value);
+        const { ok, status, data } = await apiCall("GET", `/api/admin/audit-logs/${bookingId}`, {
+          headers: getAuthHeaders(false),
+          sourceHint: (r) => r.ok ? "PostgreSQL (Audit Trail)" : "RBAC Policy Guard"
+        });
+        const area = $("auditResultArea");
+        if (!ok) {
+          const isForbidden = status === 403;
+          area.innerHTML = `
+            <div class="alert alert-red">
+              <h4>${isForbidden ? "403 Forbidden — RBAC Access Denied" : "HTTP " + status + " Error"}</h4>
+              <div>${esc(data.detail || JSON.stringify(data))}</div>
+              ${isForbidden ? `<div style="margin-top:6px;font-size:12px;">Current header sent: <span class="mono">X-Role: ${esc(getRole())}</span>. Switch the top-right dropdown to <strong>Admin</strong> and click <strong>Fetch Audit Logs</strong> again.</div>` : ""}
+            </div>
+          `;
+          return;
+        }
+        const b = data.booking || {};
+        const trail = data.immutable_audit_trail || [];
+        const payments = data.tokenized_payments || [];
+        area.innerHTML = `
+          <div class="alert alert-green">
+            <h4>200 OK — ${esc(data.governance_check)}</h4>
+            <div class="kv-grid">
+              <div class="kv-item"><strong>Booking Ref</strong><span class="mono">${esc(b.booking_reference)}</span></div>
+              <div class="kv-item"><strong>Customer ID</strong>${esc(b.customer_id)}</div>
+              <div class="kv-item"><strong>Status</strong>${esc(b.booking_status)}</div>
+              <div class="kv-item"><strong>Total</strong>${esc(php(b.total_amount))}</div>
+              <div class="kv-item"><strong>Idempotency Key</strong><span class="mono">${esc(b.idempotency_key)}</span></div>
+            </div>
+          </div>
+
+          <h3 style="margin:16px 0 4px;font-size:14px;color:var(--primary);">Immutable State Timeline (<span class="mono">booking_status_history</span>)</h3>
+          <div class="timeline">
+            ${trail.map((row) => `
+              <div class="tl-entry">
+                <div class="tl-head">
+                  <span>${esc(row.previous_status ?? "NONE")} &rarr; ${esc(row.new_status)}</span>
+                  <span class="tl-time">#${esc(row.history_id)} • ${esc(fmtDate(row.changed_at))}</span>
+                </div>
+                <div style="font-size:12.5px;color:#334155;margin-top:2px;">${esc(row.change_reason)}</div>
+              </div>
+            `).join("") || `<div class="empty">No history entries found.</div>`}
+          </div>
+
+          <h3 style="margin:16px 0 4px;font-size:14px;color:var(--primary);">Tokenized Payments (<span class="mono">payments</span> — Zero Raw Card / CVV Data)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Gateway Reference (Token)</th><th>Amount</th><th>Status</th><th>Processed At</th></tr>
+              </thead>
+              <tbody>
+                ${payments.map((p) => `
+                  <tr>
+                    <td class="mono">${esc(p.payment_id)}</td>
+                    <td class="mono">${esc(p.gateway_reference)}</td>
+                    <td>${esc(php(p.amount))}</td>
+                    <td><span class="badge badge-green">${esc(p.payment_status)}</span></td>
+                    <td>${esc(fmtDate(p.processed_at))}</td>
+                  </tr>
+                `).join("") || `<tr><td colspan="5" class="empty">No payment records found.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      });
+
+      // Boot
+      $("bookIdemKey").value = genIdemKey("ui-book");
+      checkHealth();
+    })();
+  </script>
+</body>
+</html>

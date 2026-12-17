@@ -12,12 +12,15 @@ import os
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Optional
 
 import psycopg
 from psycopg.rows import dict_row
 import redis
 from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.embeddings import encode_text, to_pgvector_literal
@@ -27,6 +30,7 @@ DATABASE_URL = os.getenv(
     "postgresql://voyage_user:voyage_password@localhost:5432/voyage_sync",
 )
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 redis_client = redis.Redis.from_url(REDIS_URL, decode_responses=True)
 
@@ -75,6 +79,20 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+# Open CORS for local PoC demo UI only (restrict origins in production)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/", include_in_schema=False)
+def serve_demo_ui():
+    """Serve the single-page PoC Demo Console at http://localhost:8000/."""
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 # ============================================================================
@@ -208,7 +226,6 @@ def get_listings(
             cur.execute(sql, params)
             rows = cur.fetchall()
 
-    # Convert Decimal & datetime for JSON serialization
     results = []
     for r in rows:
         results.append(
@@ -229,7 +246,6 @@ def get_listings(
             }
         )
 
-    # Store in Redis with 60-second TTL
     redis_client.setex(cache_key, 60, json.dumps(results))
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
 
@@ -326,7 +342,6 @@ def create_booking(
 ):
     start = time.perf_counter()
 
-    # Governance RBAC check: travelers can only book for their own customer_id
     if x_role.lower() not in ("traveler", "admin"):
         raise HTTPException(status_code=403, detail="RBAC Denied: Invalid role for booking.")
     if x_role.lower() == "traveler" and x_user_id != payload.customer_id:
@@ -335,7 +350,6 @@ def create_booking(
             detail="RBAC Denied: Travelers may only create bookings for their own account.",
         )
 
-    # Step 1: Idempotency check (prevents duplicate bookings on network retries)
     with get_db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -360,7 +374,6 @@ def create_booking(
                     "response_time_ms": elapsed_ms,
                 }
 
-    # Step 2: Acquire short-lived temporary reservation hold in Redis (TTL 30s)
     hold_key = f"hold:slot:{payload.inventory_id}:cust:{payload.customer_id}"
     hold_acquired = redis_client.set(hold_key, payload.idempotency_key, nx=True, ex=30)
     if not hold_acquired:
@@ -370,7 +383,6 @@ def create_booking(
         )
 
     try:
-        # Step 3: PostgreSQL ACID Transaction with row-level lock (SELECT ... FOR UPDATE)
         with get_db_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -402,7 +414,6 @@ def create_booking(
                     "UNAVAILABLE" if new_qty == 0 else ("LIMITED" if new_qty <= 2 else "AVAILABLE")
                 )
 
-                # Decrement inventory slot
                 cur.execute(
                     """
                     UPDATE inventory_slots
@@ -420,7 +431,6 @@ def create_booking(
                 gateway_ref = f"PAY-{payload.payment_method.upper()}-{uuid.uuid4().hex[:10].upper()}"
                 provider_ref = f"PROV-CONF-{uuid.uuid4().hex[:8].upper()}"
 
-                # Insert BOOKINGS
                 cur.execute(
                     """
                     INSERT INTO bookings (
@@ -440,7 +450,6 @@ def create_booking(
                 )
                 booking_id = cur.fetchone()["booking_id"]
 
-                # Insert BOOKING_ITEMS
                 cur.execute(
                     """
                     INSERT INTO booking_items (
@@ -453,7 +462,6 @@ def create_booking(
                 )
                 booking_item_id = cur.fetchone()["booking_item_id"]
 
-                # Insert PAYMENTS (tokenized gateway_reference only — PCI-DSS compliant)
                 cur.execute(
                     """
                     INSERT INTO payments (
@@ -471,7 +479,6 @@ def create_booking(
                     ),
                 )
 
-                # Insert PROVIDER_RESERVATIONS
                 cur.execute(
                     """
                     INSERT INTO provider_reservations (
@@ -482,7 +489,6 @@ def create_booking(
                     (booking_item_id, provider_ref),
                 )
 
-                # Insert Immutable Audit Trail in BOOKING_STATUS_HISTORY
                 cur.execute(
                     """
                     INSERT INTO booking_status_history (booking_id, previous_status, new_status, change_reason)
@@ -495,7 +501,6 @@ def create_booking(
 
             conn.commit()
 
-        # Step 4: Invalidate stale Redis search caches so updated stock is immediately visible
         cleared_keys = invalidate_listing_caches()
         elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
 
